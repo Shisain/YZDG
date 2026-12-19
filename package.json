@@ -10,6 +10,7 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev --name init",
     "cleanup": "tsx scripts/cleanup.ts",
+    "export:urls": "tsx scripts/export-urls.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

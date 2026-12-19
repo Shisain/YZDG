@@ -5,3 +5,4 @@ prisma/dev.db
 *.log
 .vs
 tsconfig.tsbuildinfo
+点歌链接.txt
