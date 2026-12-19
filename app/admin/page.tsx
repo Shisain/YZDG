@@ -116,7 +116,8 @@ export default function AdminPage() {
   async function cleanup() {
     setError('');
     setMessage('');
-    // 清理和随后的列表刷新属于同一次操作，共用同一个一次性 token
+    // Turnstile token 一次性：清理完不能再发第二个请求（重复使用会被判 timeout-or-duplicate）
+    // 清理删的就是 expiresAt <= now 的数据，本地按同一条件过滤即可，不必重新拉列表
     const usedToken = captchaToken;
     try {
       const data = await adminFetch<{ songs: number; votes: number }>(
@@ -124,7 +125,10 @@ export default function AdminPage() {
         { method: 'POST' },
         usedToken
       );
-      await fetchSongs(usedToken);
+      const now = Date.now();
+      setSongs((prev) =>
+        prev.filter((song) => new Date(song.expiresAt).getTime() > now)
+      );
       setMessage(`清理完成：歌曲 ${data.songs} 条，投票 ${data.votes} 条`);
     } catch (e) {
       setError(e instanceof Error ? e.message : '清理失败');
