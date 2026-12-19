@@ -182,6 +182,21 @@ datasource db {
 npx prisma migrate dev --name init
 ```
 
+## 部署
+
+仓库自带容器化部署文件，适配 Oracle Cloud Always Free（ARM）：
+
+- `Dockerfile`：单镜像，启动前自动 `prisma migrate deploy`
+- `docker-compose.yml`：`web`（Next.js）+ `caddy`（自动 HTTPS），SQLite 落在宿主机 `./data`
+- `Caddyfile`：按 `.env` 的 `SITE_ADDRESS` 决定是走域名证书还是纯 80 端口
+
+```bash
+cp .env.example .env   # 填 ADMIN_TOKEN / IP_HASH_SALT / Turnstile / SITE_ADDRESS
+docker compose up -d --build
+```
+
+完整步骤（实例创建、端口放行、域名与 Turnstile 配置、备份、更新）见 [DEPLOY.md](./DEPLOY.md)。
+
 ## 验收清单
 
 - [ ] 用户可搜索并成功发起一次点歌，第二次被拒绝。

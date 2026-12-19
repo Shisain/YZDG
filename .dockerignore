@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.gitignore
+.vs
+data
+backup
+*.log
+.env
+.env.local
+prisma/dev.db
+prisma/dev.db-journal
+点歌链接.txt
+strcture.txt
+README.md
+DEPLOY.md

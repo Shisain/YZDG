@@ -1,0 +1,57 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        # 构建时内联到前端；改了这个值必须重新 build
+        NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+    image: yzdg-web:latest
+    container_name: yzdg-web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # SQLite 落在宿主机 ./data 目录，容器重建不丢数据
+      DATABASE_URL: file:/data/dev.db
+      NODE_ENV: production
+      PORT: "3000"
+    volumes:
+      - ./data:/data
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/me"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    networks:
+      - yzdg
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: yzdg-caddy
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      # 有域名填域名（自动申请 HTTPS 证书）；只有 IP 就留空，走 :80
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - yzdg
+
+networks:
+  yzdg:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:
