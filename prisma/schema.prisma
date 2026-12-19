@@ -40,6 +40,10 @@ model Song {
   @@index([platform, sourceId])
   @@index([normalizedTitle])
   @@index([createdByUserId, expiresAt])
+  // 同一周期内 platform+sourceId、标准化歌名都唯一，作为并发写入的数据库级兜底。
+  // 用 cycleId 而不是全局唯一，避免过期数据未清理时永久阻止重新发起。
+  @@unique([platform, sourceId, cycleId])
+  @@unique([normalizedTitle, cycleId])
 }
 
 model Vote {

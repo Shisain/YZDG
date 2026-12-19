@@ -4,6 +4,17 @@ import { prisma } from './prisma';
 
 const COOKIE_NAME = 'yz_uid';
 
+/**
+ * 生产环境默认要求 HTTPS（Secure Cookie）。
+ * 若通过 http://内网 IP 访问，浏览器会拒收 Secure Cookie，
+ * 导致每次请求都变成新用户、点歌/投票限制失效，此时设置 COOKIE_SECURE="false"。
+ */
+function isSecureCookieEnabled() {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+  return process.env.NODE_ENV === 'production';
+}
+
 export async function ensureUser() {
   const store = cookies();
   let deviceId = store.get(COOKIE_NAME)?.value;
@@ -13,7 +24,7 @@ export async function ensureUser() {
     store.set(COOKIE_NAME, deviceId, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      secure: isSecureCookieEnabled(),
       path: '/',
       maxAge: 60 * 60 * 24 * 365,
     });

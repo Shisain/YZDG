@@ -25,13 +25,23 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
     );
   }
 
+  // ECharts 用 name 作为数据项的唯一标识：同名数据会被图例联动、标签互相覆盖，
+  // 因此 name 用歌曲 id 保证唯一，展示文案统一在 formatter 里按 name 回查。
+  const data = items.map((item) => ({
+    name: item.id,
+    value: item.voteCount,
+    title: item.title,
+    platform: item.platform === 'netease' ? '网易云' : 'B站',
+    coverUrl: item.coverUrl,
+  }));
+
   const option = {
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'item',
       formatter: (p: any) => {
-        const platform = p.data?.platform || '';
-        return `${p.name}<br/>平台：${platform}<br/>票数：${p.value}`;
+        const row = p.data ?? {};
+        return `${row.title ?? p.name}<br/>平台：${row.platform ?? ''}<br/>票数：${p.value}`;
       },
     },
     legend: {
@@ -42,8 +52,8 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
       bottom: 20,
       textStyle: { color: '#cbd5e1', width: 180, overflow: 'truncate' },
       formatter: (name: string) => {
-        const item = items.find((i) => i.title === name);
-        return `${name}（${item?.voteCount ?? 0}）`;
+        const row = data.find((d) => d.name === name);
+        return `${row?.title ?? name}（${row?.value ?? 0}）`;
       },
     },
     series: [
@@ -59,14 +69,9 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
         },
         label: {
           color: '#e2e8f0',
-          formatter: '{b}: {c}',
+          formatter: (p: any) => `${p.data?.title ?? p.name}: ${p.value}`,
         },
-        data: items.map((item) => ({
-          name: item.title,
-          value: item.voteCount,
-          platform: item.platform === 'netease' ? '网易云' : 'B站',
-          coverUrl: item.coverUrl,
-        })),
+        data,
       },
     ],
   };

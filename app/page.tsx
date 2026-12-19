@@ -177,8 +177,27 @@ export default function Home() {
         disabled={submitting || Boolean(me?.hasVoted)}
       />
 
-      <footer className="pb-6 text-center text-xs text-slate-500">
-        仅用于内部合规点歌与播放；第三方平台内容版权归原平台/作者所有。
+      <footer className="space-y-2 pb-6 text-center text-xs text-slate-500">
+        <p>仅用于内部合规点歌与播放；第三方平台内容版权归原平台/作者所有。</p>
+        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <a
+            href="https://github.com/shisain/YZDG"
+            target="_blank"
+            rel="noreferrer"
+            className="text-slate-400 transition hover:text-cyan-400 hover:underline"
+          >
+            GitHub：shisain/YZDG
+          </a>
+          <span aria-hidden className="text-slate-700">
+            |
+          </span>
+          <a
+            href="mailto:Zain1300811385@outlook.com"
+            className="text-slate-400 transition hover:text-cyan-400 hover:underline"
+          >
+            Zain1300811385@outlook.com
+          </a>
+        </p>
       </footer>
     </main>
   );

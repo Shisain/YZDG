@@ -42,6 +42,8 @@ ADAPTER_MODE="mock" # mock | real
 IP_HASH_SALT="change-me-random-salt"
 ALLOW_SELF_VOTE="true"
 ENABLE_CRON="true"
+# 可选：通过 http://内网 IP 部署时设为 false，否则 Secure Cookie 不会被浏览器保存
+# COOKIE_SECURE="false"
 ```
 
 ## Mock 模式
@@ -133,6 +135,7 @@ npm run cleanup
 - 同一 `platform + sourceId` 或标准化歌名在未过期候选歌曲中不可重复发起。
 - 默认允许投给自己发起的歌曲；设置 `ALLOW_SELF_VOTE=false` 可禁止。
 - `cycleId` 使用每 30 天一个固定周期开始日，配合未过期查询和唯一约束共同防重。
+- 数据库层对 `(platform, sourceId, cycleId)` 和 `(normalizedTitle, cycleId)` 建有唯一索引，作为并发写入的兜底；按周期而不是全局唯一，避免过期数据未清理时永久阻止重新发起。
 
 ## PostgreSQL 切换
 
@@ -162,3 +165,8 @@ npx prisma migrate dev --name init
 - [ ] 过期数据不显示，清理任务可删除过期数据。
 - [ ] 前端无第三方密钥泄露。
 - [ ] 项目可 `npm install && npm run dev` 启动。
+
+## 作者与仓库
+
+- GitHub：https://github.com/shisain/YZDG
+- 邮箱：Zain1300811385@outlook.com

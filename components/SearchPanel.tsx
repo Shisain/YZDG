@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- 封面来自网易/B站等任意第三方域名，无法用 next/image 的 remotePatterns 白名单覆盖 */
 import type { SearchResult } from '@/lib/adapters/types';
 
 export default function SearchPanel({
