@@ -34,17 +34,30 @@ export default function AdminPage() {
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
+  // 清理完成后等待新的验证通过再自动刷新列表（token 一次性，无法在同一次操作里连续发两个请求）
+  const [pendingReload, setPendingReload] = useState(false);
 
   const captchaPending = isCaptchaEnabled() && !captchaToken;
 
-  async function adminFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  function resetCaptcha() {
+    setCaptchaToken(null);
+    setCaptchaReset((n) => n + 1);
+  }
+
+  async function adminFetch<T>(
+    url: string,
+    init?: RequestInit,
+    tokenOverride?: string | null
+  ): Promise<T> {
+    const turnstileToken = tokenOverride ?? captchaToken;
+
     try {
       const res = await fetch(url, {
         ...init,
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
-          'x-turnstile-token': captchaToken || '',
+          'x-turnstile-token': turnstileToken || '',
           ...(init?.headers || {}),
         },
       });
@@ -58,18 +71,28 @@ export default function AdminPage() {
       return json.data as T;
     } finally {
       // 每次请求后都重置，Turnstile token 只能使用一次
-      setCaptchaToken(null);
-      setCaptchaReset((n) => n + 1);
+      resetCaptcha();
     }
   }
 
-  async function loadSongs() {
-    setError('');
-    setMessage('');
+  async function loadSongs(options: { silent?: boolean; token?: string } = {}) {
+    const { silent = false, token: explicitToken } = options;
+
+    setPendingReload(false);
+
+    if (!silent) {
+      setError('');
+      setMessage('');
+    }
+
     try {
-      const data = await adminFetch<{ songs: AdminSong[] }>('/api/admin/songs');
+      const data = await adminFetch<{ songs: AdminSong[] }>(
+        '/api/admin/songs',
+        undefined,
+        explicitToken
+      );
       setSongs(data.songs);
-      setMessage('已加载歌曲列表');
+      if (!silent) setMessage('已加载歌曲列表');
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载失败');
     }
@@ -102,8 +125,10 @@ export default function AdminPage() {
         '/api/admin/cleanup',
         { method: 'POST' }
       );
-      setMessage(`清理完成：歌曲 ${data.songs} 条，投票 ${data.votes} 条`);
-      await loadSongs();
+      setMessage(
+        `清理完成：歌曲 ${data.songs} 条，投票 ${data.votes} 条；重新完成人机验证后会自动刷新列表`
+      );
+      setPendingReload(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : '清理失败');
     }
@@ -129,7 +154,15 @@ export default function AdminPage() {
         />
 
         <div className="mt-3">
-          <Turnstile onToken={setCaptchaToken} resetSignal={captchaReset} />
+          <Turnstile
+            onToken={(value) => {
+              setCaptchaToken(value);
+              if (value && pendingReload) {
+                void loadSongs({ silent: true, token: value });
+              }
+            }}
+            resetSignal={captchaReset}
+          />
           {captchaPending && (
             <p className="mt-2 text-xs text-amber-300">
               每次管理操作前需要完成一次人机验证。
@@ -139,7 +172,7 @@ export default function AdminPage() {
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button
-            onClick={loadSongs}
+            onClick={() => loadSongs()}
             disabled={!token || captchaPending}
             className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
           >
