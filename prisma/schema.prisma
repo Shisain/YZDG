@@ -1,0 +1,59 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(cuid())
+  deviceId   String   @unique
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  songs Song[]
+  votes Vote[]
+}
+
+model Song {
+  id               String   @id @default(cuid())
+  platform         String
+  sourceId         String
+  title            String
+  artist           String?
+  coverUrl         String?
+  sourceUrl        String
+  createdByUserId  String
+  createdAt        DateTime @default(now())
+  expiresAt        DateTime
+  isActive         Boolean  @default(true)
+  cycleId          String
+  normalizedTitle  String
+
+  createdBy User   @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  votes     Vote[]
+
+  @@index([expiresAt])
+  @@index([platform, sourceId])
+  @@index([normalizedTitle])
+  @@index([createdByUserId, expiresAt])
+}
+
+model Vote {
+  id        String   @id @default(cuid())
+  songId    String
+  userId    String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  cycleId   String
+
+  song Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cycleId])
+  @@index([songId, expiresAt])
+  @@index([expiresAt])
+}
