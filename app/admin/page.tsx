@@ -34,8 +34,6 @@ export default function AdminPage() {
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
-  // 清理完成后等待新的验证通过再自动刷新列表（token 一次性，无法在同一次操作里连续发两个请求）
-  const [pendingReload, setPendingReload] = useState(false);
 
   const captchaPending = isCaptchaEnabled() && !captchaToken;
 
@@ -44,57 +42,52 @@ export default function AdminPage() {
     setCaptchaReset((n) => n + 1);
   }
 
+  // 底层请求只负责发请求，不碰验证码状态；token 由调用方显式传入
   async function adminFetch<T>(
     url: string,
-    init?: RequestInit,
-    tokenOverride?: string | null
+    init: RequestInit | undefined,
+    turnstileToken: string | null
   ): Promise<T> {
-    const turnstileToken = tokenOverride ?? captchaToken;
+    const res = await fetch(url, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        'x-turnstile-token': turnstileToken || '',
+        ...(init?.headers || {}),
+      },
+    });
 
-    try {
-      const res = await fetch(url, {
-        ...init,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-          'x-turnstile-token': turnstileToken || '',
-          ...(init?.headers || {}),
-        },
-      });
+    const json = await res.json().catch(() => ({
+      ok: false,
+      error: '响应解析失败',
+    }));
 
-      const json = await res.json().catch(() => ({
-        ok: false,
-        error: '响应解析失败',
-      }));
-
-      if (!json.ok) throw new Error(json.error || '请求失败');
-      return json.data as T;
-    } finally {
-      // 每次请求后都重置，Turnstile token 只能使用一次
-      resetCaptcha();
-    }
+    if (!json.ok) throw new Error(json.error || '请求失败');
+    return json.data as T;
   }
 
-  async function loadSongs(options: { silent?: boolean; token?: string } = {}) {
-    const { silent = false, token: explicitToken } = options;
+  // 列表刷新：不清空提示、也不重置验证码，供 cleanup 复用同一次验证的 token
+  async function fetchSongs(turnstileToken: string | null) {
+    const data = await adminFetch<{ songs: AdminSong[] }>(
+      '/api/admin/songs',
+      undefined,
+      turnstileToken
+    );
+    setSongs(data.songs);
+  }
 
-    setPendingReload(false);
-
-    if (!silent) {
-      setError('');
-      setMessage('');
-    }
-
+  async function loadSongs() {
+    setError('');
+    setMessage('');
     try {
-      const data = await adminFetch<{ songs: AdminSong[] }>(
-        '/api/admin/songs',
-        undefined,
-        explicitToken
-      );
-      setSongs(data.songs);
-      if (!silent) setMessage('已加载歌曲列表');
+      await fetchSongs(captchaToken);
+      setMessage('已加载歌曲列表');
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载失败');
+    } finally {
+      // Turnstile token 一次性使用，每次顶层操作结束后统一重置
+      resetCaptcha();
     }
   }
 
@@ -108,29 +101,35 @@ export default function AdminPage() {
         {
           method: 'POST',
           body: JSON.stringify({ platform, sourceId }),
-        }
+        },
+        captchaToken
       );
       setResolveResult(data.result);
       setMessage('解析完成');
     } catch (e) {
       setError(e instanceof Error ? e.message : '解析失败');
+    } finally {
+      resetCaptcha();
     }
   }
 
   async function cleanup() {
     setError('');
     setMessage('');
+    // 清理和随后的列表刷新属于同一次操作，共用同一个一次性 token
+    const usedToken = captchaToken;
     try {
       const data = await adminFetch<{ songs: number; votes: number }>(
         '/api/admin/cleanup',
-        { method: 'POST' }
+        { method: 'POST' },
+        usedToken
       );
-      setMessage(
-        `清理完成：歌曲 ${data.songs} 条，投票 ${data.votes} 条；重新完成人机验证后会自动刷新列表`
-      );
-      setPendingReload(true);
+      await fetchSongs(usedToken);
+      setMessage(`清理完成：歌曲 ${data.songs} 条，投票 ${data.votes} 条`);
     } catch (e) {
       setError(e instanceof Error ? e.message : '清理失败');
+    } finally {
+      resetCaptcha();
     }
   }
 
@@ -154,15 +153,7 @@ export default function AdminPage() {
         />
 
         <div className="mt-3">
-          <Turnstile
-            onToken={(value) => {
-              setCaptchaToken(value);
-              if (value && pendingReload) {
-                void loadSongs({ silent: true, token: value });
-              }
-            }}
-            resetSignal={captchaReset}
-          />
+          <Turnstile onToken={setCaptchaToken} resetSignal={captchaReset} />
           {captchaPending && (
             <p className="mt-2 text-xs text-amber-300">
               每次管理操作前需要完成一次人机验证。
@@ -172,7 +163,7 @@ export default function AdminPage() {
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button
-            onClick={() => loadSongs()}
+            onClick={loadSongs}
             disabled={!token || captchaPending}
             className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
           >
