@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Turnstile, { isCaptchaEnabled } from '@/components/Turnstile';
 
 type AdminSong = {
   id: string;
@@ -31,24 +32,35 @@ export default function AdminPage() {
   const [resolveResult, setResolveResult] = useState<ResolveResult | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+
+  const captchaPending = isCaptchaEnabled() && !captchaToken;
 
   async function adminFetch<T>(url: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-        ...(init?.headers || {}),
-      },
-    });
+    try {
+      const res = await fetch(url, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'x-turnstile-token': captchaToken || '',
+          ...(init?.headers || {}),
+        },
+      });
 
-    const json = await res.json().catch(() => ({
-      ok: false,
-      error: '响应解析失败',
-    }));
+      const json = await res.json().catch(() => ({
+        ok: false,
+        error: '响应解析失败',
+      }));
 
-    if (!json.ok) throw new Error(json.error || '请求失败');
-    return json.data as T;
+      if (!json.ok) throw new Error(json.error || '请求失败');
+      return json.data as T;
+    } finally {
+      // 每次请求后都重置，Turnstile token 只能使用一次
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
+    }
   }
 
   async function loadSongs() {
@@ -115,17 +127,27 @@ export default function AdminPage() {
           className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-cyan-500"
           placeholder="输入管理员 Token"
         />
+
+        <div className="mt-3">
+          <Turnstile onToken={setCaptchaToken} resetSignal={captchaReset} />
+          {captchaPending && (
+            <p className="mt-2 text-xs text-amber-300">
+              每次管理操作前需要完成一次人机验证。
+            </p>
+          )}
+        </div>
+
         <div className="mt-3 flex flex-wrap gap-2">
           <button
             onClick={loadSongs}
-            disabled={!token}
+            disabled={!token || captchaPending}
             className="rounded-lg bg-cyan-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
           >
             查看全部歌曲
           </button>
           <button
             onClick={cleanup}
-            disabled={!token}
+            disabled={!token || captchaPending}
             className="rounded-lg border border-rose-700 px-4 py-2 text-rose-200 disabled:opacity-50"
           >
             手动清理过期数据
@@ -164,7 +186,7 @@ export default function AdminPage() {
           />
           <button
             onClick={resolveUrl}
-            disabled={!token || !sourceId.trim()}
+            disabled={!token || !sourceId.trim() || captchaPending}
             className="rounded-xl bg-emerald-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-50"
           >
             解析 URL

@@ -1,5 +1,6 @@
 import type { SearchResult } from '@/lib/adapters/types';
 import Cover from './Cover';
+import Turnstile, { isCaptchaEnabled } from './Turnstile';
 
 export default function SearchPanel({
   query,
@@ -12,6 +13,9 @@ export default function SearchPanel({
   onSubmit,
   submitting,
   hasCreated,
+  captchaToken,
+  onCaptchaToken,
+  captchaResetSignal,
 }: {
   query: string;
   onQueryChange: (value: string) => void;
@@ -23,9 +27,14 @@ export default function SearchPanel({
   onSubmit: () => void;
   submitting: boolean;
   hasCreated: boolean;
+  captchaToken: string | null;
+  onCaptchaToken: (token: string | null) => void;
+  captchaResetSignal: number;
 }) {
   const isSelected = (item: SearchResult) =>
     selected?.platform === item.platform && selected?.sourceId === item.sourceId;
+
+  const captchaPending = isCaptchaEnabled() && !captchaToken;
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-xl">
@@ -104,12 +113,18 @@ export default function SearchPanel({
             ))}
           </div>
 
+          <Turnstile onToken={onCaptchaToken} resetSignal={captchaResetSignal} />
+
           <button
             onClick={onSubmit}
-            disabled={!selected || submitting || hasCreated}
+            disabled={!selected || submitting || hasCreated || captchaPending}
             className="w-full rounded-xl bg-emerald-500 px-4 py-3 font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {submitting ? '提交中...' : '发起点歌投票'}
+            {submitting
+              ? '提交中...'
+              : captchaPending
+                ? '请先完成人机验证'
+                : '发起点歌投票'}
           </button>
         </div>
       )}

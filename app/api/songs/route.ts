@@ -6,6 +6,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { getCycleId, getExpiresAt } from '@/lib/cycle';
 import { normalizeTitle } from '@/lib/normalize';
 import { BusinessError, errorResponse, ok } from '@/lib/api';
+import { verifyTurnstile } from '@/lib/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,7 @@ const bodySchema = z.object({
   artist: z.string().trim().max(200).nullish(),
   coverUrl: z.string().trim().url().nullish(),
   sourceUrl: z.string().trim().url(),
+  turnstileToken: z.string().trim().max(4096).nullish(),
 });
 
 export async function POST(req: NextRequest) {
@@ -44,6 +46,10 @@ export async function POST(req: NextRequest) {
     }
 
     const input = parsed.data;
+
+    // 人机验证通过后才继续（未配置 Turnstile 时自动跳过）
+    await verifyTurnstile(input.turnstileToken, getClientIp(req));
+
     const now = new Date();
     const expiresAt = getExpiresAt(now);
     const normalizedTitle = normalizeTitle(input.title);

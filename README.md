@@ -10,6 +10,7 @@
 - node-cron 定时清理
 - 匿名 httpOnly cookie 用户识别
 - 管理员 Bearer Token 鉴权
+- Cloudflare Turnstile 人机验证（可选启用）
 
 > 仅用于内部合规点歌与播放。下载行为需遵守版权和平台规则。
 
@@ -42,6 +43,9 @@ ADAPTER_MODE="mock" # mock | real
 IP_HASH_SALT="change-me-random-salt"
 ALLOW_SELF_VOTE="true"
 ENABLE_CRON="true"
+# Cloudflare Turnstile 人机验证：两个都填才启用，留空则跳过
+# NEXT_PUBLIC_TURNSTILE_SITE_KEY="0x4AAAAAAA..."
+# TURNSTILE_SECRET_KEY="0x4AAAAAAA..."
 # 可选：通过 http://内网 IP 部署时设为 false，否则 Secure Cookie 不会被浏览器保存
 # COOKIE_SECURE="false"
 ```
@@ -113,8 +117,32 @@ yt-dlp -o "%(title)s.%(ext)s" "https://www.bilibili.com/video/BVxxxx"
 
 项目本身不负责线下下载，只返回 URL 和命令示例。请自行遵守版权和平台规则。
 
-## 清理任务
+## 人机验证（Cloudflare Turnstile）
 
+作用于两处：**发起点歌**、**管理页操作**（查看歌曲 / 解析 URL / 清理数据）。搜索和投票不加验证。
+
+### 启用步骤
+
+1. 打开 https://dash.cloudflare.com/ → Turnstile → Add widget，添加你的域名（本地调试可加 `localhost`）。
+2. 把拿到的两个密钥写进 `.env`：
+
+```env
+NEXT_PUBLIC_TURNSTILE_SITE_KEY="0x4AAAAAAA..."   # 站点密钥，会打进前端
+TURNSTILE_SECRET_KEY="0x4AAAAAAA..."             # 服务端密钥，只在服务端使用
+```
+
+3. 重新构建并启动：`npm run build && npm run start`（`NEXT_PUBLIC_*` 在**构建时**内联，改了必须重建；`npm run dev` 每次启动会重新编译，无需手动重建）。
+
+### 行为说明
+
+- 只配置 `TURNSTILE_SECRET_KEY` 而前端缺少 site key（或反之）视为配置错误：接口直接 500 `TURNSTILE_MISCONFIGURED`，不会静默放行。
+- 两个都不配置时跳过校验，仅服务端打一条告警日志，方便离线开发。
+- 缺少或过期的 token 返回 400 `TURNSTILE_REQUIRED`，校验不通过返回 400 `TURNSTILE_FAILED`，Cloudflare 不可达返回 503 `TURNSTILE_UNAVAILABLE`。
+- Turnstile 的 token **一次性**：每次提交成功后前端自动重置控件，管理页每次操作前需重新验证。
+- 服务端校验用 `node:https` 强制 IPv4 并在失败时重试一次；某些网络 IPv6 不通时，`fetch` 会卡在 AAAA 记录上导致连接超时。
+- 若站点部署在内网、浏览器访问不到 `challenges.cloudflare.com`，控件会提示加载失败，此时应改为只依赖 Bearer Token + 限流。
+
+## 清理任务
 手动清理：
 
 ```bash

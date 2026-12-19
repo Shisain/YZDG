@@ -1,13 +1,13 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireAdmin } from '@/lib/admin';
+import { requireAdminWithHuman } from '@/lib/admin';
 import { errorResponse, ok } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
-    requireAdmin(req);
+    await requireAdminWithHuman(req);
 
     const now = new Date();
 

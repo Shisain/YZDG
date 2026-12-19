@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { BusinessError } from './api';
+import { verifyTurnstile } from './turnstile';
 
 export function requireAdmin(req: Request) {
   const expected = process.env.ADMIN_TOKEN;
@@ -16,4 +17,17 @@ export function requireAdmin(req: Request) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     throw new BusinessError('管理员鉴权失败', 'UNAUTHORIZED', 401);
   }
+}
+
+/**
+ * 管理端操作的双重校验：Bearer Token + 人机验证。
+ * 前端通过 x-turnstile-token 请求头传递 Turnstile token。
+ */
+export async function requireAdminWithHuman(req: Request) {
+  requireAdmin(req);
+
+  const forwarded = req.headers.get('x-forwarded-for') || '';
+  const ip = forwarded.split(',')[0]?.trim() || req.headers.get('x-real-ip') || undefined;
+
+  await verifyTurnstile(req.headers.get('x-turnstile-token'), ip);
 }

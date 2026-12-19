@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { requireAdmin } from '@/lib/admin';
+import { requireAdminWithHuman } from '@/lib/admin';
 import { resolveBilibiliUrl, resolveNeteaseUrl } from '@/lib/adapters';
 import { BusinessError, errorResponse, ok } from '@/lib/api';
 
@@ -13,7 +13,7 @@ const bodySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    requireAdmin(req);
+    await requireAdminWithHuman(req);
 
     const body = await req.json().catch(() => null);
     const parsed = bodySchema.safeParse(body);

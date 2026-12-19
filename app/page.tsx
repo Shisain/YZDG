@@ -42,6 +42,9 @@ export default function Home() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaReset, setCaptchaReset] = useState(0);
+
   async function refreshAll() {
     try {
       const m = await api<Me>('/api/me');
@@ -93,7 +96,7 @@ export default function Home() {
     try {
       await api('/api/songs', {
         method: 'POST',
-        body: JSON.stringify(selected),
+        body: JSON.stringify({ ...selected, turnstileToken: captchaToken }),
       });
 
       setMessage('已发起点歌投票');
@@ -104,6 +107,9 @@ export default function Home() {
       setError(e instanceof Error ? e.message : '发起失败');
     } finally {
       setSubmitting(false);
+      // Turnstile token 一次性使用，提交后必须重置
+      setCaptchaToken(null);
+      setCaptchaReset((n) => n + 1);
     }
   }
 
@@ -167,6 +173,9 @@ export default function Home() {
         onSubmit={handleSubmitSong}
         submitting={submitting}
         hasCreated={Boolean(me?.hasCreated)}
+        captchaToken={captchaToken}
+        onCaptchaToken={setCaptchaToken}
+        captchaResetSignal={captchaReset}
       />
 
       <TopChart items={chart} />
