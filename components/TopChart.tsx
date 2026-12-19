@@ -16,11 +16,16 @@ export type ChartItem = {
 };
 
 export default function TopChart({ items }: { items: ChartItem[] }) {
-  if (items.length === 0) {
+  // 票数为 0 时饼图会画成一个整圆，看起来像“占比 100%”，这里直接给空状态
+  const hasVotes = items.some((item) => item.voteCount > 0);
+
+  if (items.length === 0 || !hasVotes) {
     return (
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-xl">
         <h2 className="text-lg font-semibold">票数前 15 饼图</h2>
-        <p className="mt-2 text-sm text-slate-400">暂无候选歌曲。</p>
+        <p className="mt-2 text-sm text-slate-400">
+          {items.length === 0 ? '暂无候选歌曲。' : '还没有投票，先去下面投一票吧。'}
+        </p>
       </section>
     );
   }

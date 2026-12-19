@@ -181,12 +181,12 @@ export default function Home() {
         <p>仅用于内部合规点歌与播放；第三方平台内容版权归原平台/作者所有。</p>
         <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <a
-            href="https://github.com/shisain/YZDG"
+            href="https://github.com/Shisain/YZDG"
             target="_blank"
             rel="noreferrer"
             className="text-slate-400 transition hover:text-cyan-400 hover:underline"
           >
-            GitHub：shisain/YZDG
+            GitHub：Shisain/YZDG
           </a>
           <span aria-hidden className="text-slate-700">
             |
@@ -202,3 +202,4 @@ export default function Home() {
     </main>
   );
 }
+

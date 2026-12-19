@@ -1,5 +1,5 @@
-/* eslint-disable @next/next/no-img-element -- 封面来自网易/B站等任意第三方域名，无法用 next/image 的 remotePatterns 白名单覆盖 */
 import type { SearchResult } from '@/lib/adapters/types';
+import Cover from './Cover';
 
 export default function SearchPanel({
   query,
@@ -67,17 +67,11 @@ export default function SearchPanel({
                     : 'border-slate-800 bg-slate-950/50'
                 }`}
               >
-                {item.coverUrl ? (
-                  <img
-                    src={item.coverUrl}
-                    alt=""
-                    className="h-16 w-16 rounded-lg object-cover"
-                  />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-800 text-xs text-slate-500">
-                    无封面
-                  </div>
-                )}
+                <Cover
+                  src={item.coverUrl}
+                  title={item.title}
+                  className="h-16 w-16"
+                />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium">{item.title}</div>
                   <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-400">

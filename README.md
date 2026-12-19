@@ -168,5 +168,6 @@ npx prisma migrate dev --name init
 
 ## 作者与仓库
 
-- GitHub：https://github.com/shisain/YZDG
+- GitHub：https://github.com/Shisain/YZDG
 - 邮箱：Zain1300811385@outlook.com
+

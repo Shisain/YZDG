@@ -1,4 +1,5 @@
-/* eslint-disable @next/next/no-img-element -- 封面来自网易/B站等任意第三方域名，无法用 next/image 的 remotePatterns 白名单覆盖 */
+import Cover from './Cover';
+
 export type SongItem = {
   id: string;
   platform: string;
@@ -36,17 +37,12 @@ export default function VoteList({
               key={song.id}
               className="flex gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
             >
-              {song.coverUrl ? (
-                <img
-                  src={song.coverUrl}
-                  alt=""
-                  className="h-20 w-20 shrink-0 rounded-lg object-cover"
-                />
-              ) : (
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-xs text-slate-500">
-                  无封面
-                </div>
-              )}
+              <Cover
+                src={song.coverUrl}
+                title={song.title}
+                className="h-20 w-20"
+                textClassName="text-2xl"
+              />
 
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{song.title}</div>
