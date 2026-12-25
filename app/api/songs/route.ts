@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { ensureUser, getClientIp, hashRateKey } from '@/lib/auth';
+import { getClientIp, hashRateKey } from '@/lib/auth';
+import { requireAuthUser } from '@/lib/accounts';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getCycleId, getExpiresAt } from '@/lib/cycle';
 import { normalizeTitle } from '@/lib/normalize';
@@ -22,10 +23,10 @@ const bodySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await ensureUser();
+    const { user, account, ip } = await requireAuthUser(req);
 
     const rl = checkRateLimit(
-      hashRateKey(user.id, getClientIp(req)),
+      hashRateKey(user.id, ip || getClientIp(req)),
       10,
       60_000
     );
@@ -47,68 +48,28 @@ export async function POST(req: NextRequest) {
 
     const input = parsed.data;
 
-    // 人机验证通过后才继续（未配置 Turnstile 时自动跳过）
-    await verifyTurnstile(input.turnstileToken, getClientIp(req));
+    
+    await verifyTurnstile(input.turnstileToken, ip || getClientIp(req));
 
     const now = new Date();
     const expiresAt = getExpiresAt(now);
     const normalizedTitle = normalizeTitle(input.title);
 
-    const song = await prisma.$transaction(async (tx) => {
-      const alreadyCreated = await tx.song.findFirst({
-        where: {
-          createdByUserId: user.id,
-          expiresAt: { gt: now },
-        },
-      });
-
-      if (alreadyCreated) {
-        throw new BusinessError(
-          '本周期你已发起过点歌，请等待过期后再试',
-          'ALREADY_CREATED',
-          409
-        );
-      }
-
-      const duplicate = await tx.song.findFirst({
-        where: {
-          expiresAt: { gt: now },
-          OR: [
-            {
-              platform: input.platform,
-              sourceId: input.sourceId,
-            },
-            {
-              normalizedTitle,
-            },
-          ],
-        },
-      });
-
-      if (duplicate) {
-        throw new BusinessError(
-          '这首歌在 30 天内已存在，不能重复发起',
-          'DUPLICATE_SONG',
-          409
-        );
-      }
-
-      return tx.song.create({
-        data: {
-          platform: input.platform,
-          sourceId: input.sourceId,
-          title: input.title,
-          artist: input.artist ?? null,
-          coverUrl: input.coverUrl ?? null,
-          sourceUrl: input.sourceUrl,
-          createdByUserId: user.id,
-          createdAt: now,
-          expiresAt,
-          cycleId: getCycleId(now),
-          normalizedTitle,
-          isActive: true,
-        },
-      });
+    
+    const song = await prisma.createSongAtomic({
+      user,
+      account,
+      ip: ip || getClientIp(req),
+      platform: input.platform,
+      sourceId: input.sourceId,
+      title: input.title,
+      artist: input.artist ?? null,
+      coverUrl: input.coverUrl ?? null,
+      sourceUrl: input.sourceUrl,
+      now,
+      expiresAt,
+      cycleId: getCycleId(now),
+      normalizedTitle,
     });
 
     return ok({ song });

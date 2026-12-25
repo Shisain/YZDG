@@ -15,7 +15,7 @@ function cleanTitle(title: string) {
 function fixPic(pic: string | null) {
   if (!pic) return null;
   const url = pic.startsWith('//') ? `https:${pic}` : pic;
-  // 接口可能返回 http://，页面为 https 时会被浏览器当作混合内容拦截
+  
   return url.replace(/^http:/, 'https:');
 }
 

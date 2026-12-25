@@ -1,4 +1,3 @@
-// prisma/schema.prisma
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,14 +7,47 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
+model Account {
+  id            String    @id @default(cuid())
+  username      String    @unique
+  passwordHash  String
+  mustChangePwd Boolean   @default(true)
+  bannedUntil   DateTime?
+  bannedAt      DateTime?
+  banDays       Int?
+  permanentBan  Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  lastLoginAt   DateTime?
+
+  sessions Session[]
+  user     User?
+}
+
+model Session {
   id         String   @id @default(cuid())
-  deviceId   String   @unique
+  tokenHash  String   @unique
+  accountId  String
+  ip         String
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
 
-  songs Song[]
-  votes Vote[]
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([ip])
+  @@index([accountId])
+}
+
+model User {
+  id         String    @id @default(cuid())
+  deviceId   String    @unique
+  accountId  String?   @unique
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  account Account? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  songs   Song[]
+  votes   Vote[]
 }
 
 model Song {
@@ -27,11 +59,15 @@ model Song {
   coverUrl         String?
   sourceUrl        String
   createdByUserId  String
+  createdByIp      String?
+  createdByAccount String?
   createdAt        DateTime @default(now())
   expiresAt        DateTime
   isActive         Boolean  @default(true)
   cycleId          String
   normalizedTitle  String
+  reviewStatus     String   @default("pending")
+  reviewedAt       DateTime?
 
   createdBy User   @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
   votes     Vote[]
@@ -40,8 +76,6 @@ model Song {
   @@index([platform, sourceId])
   @@index([normalizedTitle])
   @@index([createdByUserId, expiresAt])
-  // 同一周期内 platform+sourceId、标准化歌名都唯一，作为并发写入的数据库级兜底。
-  // 用 cycleId 而不是全局唯一，避免过期数据未清理时永久阻止重新发起。
   @@unique([platform, sourceId, cycleId])
   @@unique([normalizedTitle, cycleId])
 }

@@ -13,7 +13,7 @@ const bodySchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    await requireAdminWithHuman(req);
+    await requireAdminWithHuman(req, 2);
 
     const body = await req.json().catch(() => null);
     const parsed = bodySchema.safeParse(body);

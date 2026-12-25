@@ -56,7 +56,7 @@ export default function Turnstile({
   resetSignal = 0,
 }: {
   onToken: (token: string | null) => void;
-  /** 递增该值可重置控件（token 一次性使用，提交后必须重置） */
+  
   resetSignal?: number;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -97,7 +97,7 @@ export default function Turnstile({
         try {
           window.turnstile.remove(widgetId.current);
         } catch {
-          /* ignore */
+          
         }
       }
       widgetId.current = null;
@@ -115,7 +115,7 @@ export default function Turnstile({
 
   if (failed) {
     return (
-      <p className="text-xs text-rose-300">
+      <p className="text-xs text-rose-700">
         人机验证组件加载失败，请检查网络后刷新页面重试。
       </p>
     );

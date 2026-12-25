@@ -6,6 +6,6 @@ prisma/dev.db
 .vs
 tsconfig.tsbuildinfo
 点歌链接.txt
-
-data/
-backup/
+*.db-journal
+*.db-wal
+*.db-shm

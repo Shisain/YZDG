@@ -1,16 +1,19 @@
 import { prisma } from '@/lib/prisma';
+import { requireAuthUser } from '@/lib/accounts';
 import { errorResponse, ok } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
+    await requireAuthUser();
     const now = new Date();
 
     const songs = await prisma.song.findMany({
       where: {
         expiresAt: { gt: now },
         isActive: true,
+        reviewStatus: 'approved',
       },
       include: {
         votes: {

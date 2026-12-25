@@ -3,12 +3,16 @@
 import { useEffect, useState } from 'react';
 import SearchPanel from '@/components/SearchPanel';
 import TopChart, { type ChartItem } from '@/components/TopChart';
+import RejectedTicker, { type RejectedSongItem } from '@/components/RejectedTicker';
 import VoteList, { type SongItem } from '@/components/VoteList';
 import StatusBar, { type Me } from '@/components/StatusBar';
+import MyHistory, { type HistoryCreated, type HistoryVoted } from '@/components/MyHistory';
+import InfoDialogs from '@/components/InfoDialogs';
 import type { SearchResult } from '@/lib/adapters/types';
+import { withShareCode } from '@/lib/client-url';
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(withShareCode(url), {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -18,10 +22,15 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 
   const json = await res.json().catch(() => ({
     ok: false,
-    error: '响应解析失败',
+    error: '链接不完整，请使用完整的访问网址（含 sharecode 参数）打开',
   }));
 
   if (!json.ok) {
+    if (json.code === 'LOGIN_REQUIRED' || res.status === 401) {
+      window.location.replace(withShareCode('/login'));
+    } else if (json.code === 'MUST_CHANGE_PASSWORD') {
+      window.location.replace(withShareCode('/change-password'));
+    }
     throw new Error(json.error || '请求失败');
   }
 
@@ -32,6 +41,10 @@ export default function Home() {
   const [me, setMe] = useState<Me | null>(null);
   const [songs, setSongs] = useState<SongItem[]>([]);
   const [chart, setChart] = useState<ChartItem[]>([]);
+  const [rejectedSongs, setRejectedSongs] = useState<RejectedSongItem[]>([]);
+  const [historyCreated, setHistoryCreated] = useState<HistoryCreated[]>([]);
+  const [historyVoted, setHistoryVoted] = useState<HistoryVoted[]>([]);
+  const [dismissedNoticeId, setDismissedNoticeId] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -45,26 +58,66 @@ export default function Home() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
 
-  async function refreshAll() {
+  async function refreshAll(silent = false) {
     try {
       const m = await api<Me>('/api/me');
       setMe(m);
 
-      const [s, c] = await Promise.all([
-        api<{ songs: SongItem[] }>('/api/songs/current'),
+      const [s, c, h] = await Promise.all([
+        api<{ songs: SongItem[]; rejectedSongs: RejectedSongItem[] }>('/api/songs/current'),
         api<{ items: ChartItem[] }>('/api/chart/top15'),
+        api<{ created: HistoryCreated[]; voted: HistoryVoted[] }>('/api/my-history'),
       ]);
 
       setSongs(s.songs);
+      setRejectedSongs(s.rejectedSongs || []);
       setChart(c.items);
+      setHistoryCreated(h.created || []);
+      setHistoryVoted(h.voted || []);
+      setError('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : '加载失败');
+      if (!silent) setError(e instanceof Error ? e.message : '加载失败');
     }
   }
 
   useEffect(() => {
-    void refreshAll();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshAll(true).catch(() => {});
+      }
+    }, 15000);
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(withShareCode('/api/auth/me'));
+        const json = await res.json().catch(() => ({ ok: false }));
+        if (!alive) return;
+        if (!json.ok || !json.data?.loggedIn) {
+          window.location.replace(withShareCode('/login'));
+          return;
+        }
+        if (json.data.account?.mustChangePassword) {
+          window.location.replace(withShareCode('/change-password'));
+          return;
+        }
+        await refreshAll();
+      } catch {
+        if (alive) window.location.replace(withShareCode('/login'));
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function handleLogout() {
+    await fetch(withShareCode('/api/auth/logout'), { method: 'POST' });
+    window.location.replace(withShareCode('/login'));
+  }
 
   async function handleSearch() {
     if (!query.trim()) return;
@@ -107,7 +160,7 @@ export default function Home() {
       setError(e instanceof Error ? e.message : '发起失败');
     } finally {
       setSubmitting(false);
-      // Turnstile token 一次性使用，提交后必须重置
+      
       setCaptchaToken(null);
       setCaptchaReset((n) => n + 1);
     }
@@ -133,34 +186,72 @@ export default function Home() {
     }
   }
 
+  if (!me) {
+    return (
+      <main className="yz-hero-sub flex min-h-screen items-center justify-center text-sm">
+        正在验证登录状态…
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.55)] sm:text-3xl">
+          <h1 className="yz-hero-title text-3xl font-extrabold tracking-tight sm:text-4xl">
             衍中点歌
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="yz-hero-sub mt-2 text-sm sm:text-base">
             内部合规点歌与投票。下载行为需遵守版权和平台规则。
           </p>
         </div>
-        <StatusBar me={me} />
+        <StatusBar
+          me={me}
+          onChangePassword={() => window.location.assign(withShareCode('/change-password'))}
+          onLogout={handleLogout}
+        />
       </header>
+
+      <div className="flex justify-end">
+        <InfoDialogs />
+      </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-700/60 bg-rose-950/40 px-4 py-3 text-sm text-rose-200"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
         >
           {error}
         </div>
       )}
 
       {message && (
-        <div className="rounded-xl border border-emerald-700/60 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-200">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           {message}
         </div>
       )}
+
+      {me.rejectedNotice && dismissedNoticeId !== me.rejectedNotice.songId && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
+        >
+          <span>
+            你的歌曲未审核通过：《{me.rejectedNotice.title}》
+          </span>
+          <button
+            type="button"
+            onClick={() => setDismissedNoticeId(me.rejectedNotice?.songId ?? null)}
+            className="rounded-lg border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
+          >
+            知道了
+          </button>
+        </div>
+      )}
+
+      <RejectedTicker songs={rejectedSongs} />
+
+      <MyHistory created={historyCreated} voted={historyVoted} />
 
       <SearchPanel
         query={query}
@@ -186,26 +277,14 @@ export default function Home() {
         disabled={submitting || Boolean(me?.hasVoted)}
       />
 
-      <footer className="space-y-2 pb-6 text-center text-xs text-slate-500">
+      <footer className="yz-on-poster-muted space-y-2 pb-6 pt-4 text-xs sm:text-right">
         <p>仅用于内部合规点歌与播放；第三方平台内容版权归原平台/作者所有。</p>
-        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <a
-            href="https://github.com/Shisain/YZDG"
-            target="_blank"
-            rel="noreferrer"
-            className="text-slate-400 transition hover:text-cyan-400 hover:underline"
-          >
-            GitHub：Shisain/YZDG
-          </a>
-          <span aria-hidden className="text-slate-700">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:justify-end">
+          <span className="font-medium text-slate-100">开发者：混世牛魔王</span>
+          <span aria-hidden className="text-slate-400/70">
             |
           </span>
-          <a
-            href="mailto:Zain1300811385@outlook.com"
-            className="text-slate-400 transition hover:text-cyan-400 hover:underline"
-          >
-            Zain1300811385@outlook.com
-          </a>
+          <span className="font-medium text-slate-100">泗幸Shisain</span>
         </p>
       </footer>
     </main>

@@ -1,15 +1,12 @@
-import { PrismaClient } from '@prisma/client';
+import type { PrismaClient } from '@prisma/client';
+import { cloudDb } from './cloud-db';
 
-const globalForPrisma = globalThis as unknown as {
-  prisma?: PrismaClient;
+type CloudExtensions = {
+  createSongAtomic: typeof cloudDb.createSongAtomic;
+  createVoteAtomic: typeof cloudDb.createVoteAtomic;
+  song: PrismaClient['song'] & {
+    updateReviewStatus: typeof cloudDb.song.updateReviewStatus;
+  };
 };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
-  });
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+export const prisma = cloudDb as unknown as PrismaClient & CloudExtensions;

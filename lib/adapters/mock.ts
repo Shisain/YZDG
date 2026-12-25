@@ -20,7 +20,7 @@ export function searchMock(keyword: string, platform: Platform): SearchResult[] 
         sourceId,
         title: `${base}（网易 Mock）`,
         artist: 'Mock 歌手',
-        // Mock 模式不引用外部图床，前端会退化成同名渐变封面
+        
         coverUrl: null,
         sourceUrl: `https://music.163.com/#/song?id=${sourceId}`,
       },

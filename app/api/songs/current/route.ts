@@ -1,27 +1,42 @@
 import { prisma } from '@/lib/prisma';
-import { ensureUser } from '@/lib/auth';
+import { requireAuthUser } from '@/lib/accounts';
 import { errorResponse, ok } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const user = await ensureUser();
+    const { user } = await requireAuthUser();
     const now = new Date();
 
-    const songs = await prisma.song.findMany({
-      where: {
-        expiresAt: { gt: now },
-        isActive: true,
-      },
-      include: {
-        votes: {
-          where: { expiresAt: { gt: now } },
-          select: { userId: true },
+    const [songs, rejectedRows] = await Promise.all([
+      prisma.song.findMany({
+        where: {
+          expiresAt: { gt: now },
+          isActive: true,
+          reviewStatus: 'approved',
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        include: {
+          votes: {
+            where: { expiresAt: { gt: now } },
+            select: { userId: true },
+          },
+        },
+      }),
+      prisma.song.findMany({
+        where: {
+          expiresAt: { gt: now },
+          isActive: true,
+          reviewStatus: 'rejected',
+        },
+        select: {
+          id: true,
+          title: true,
+          artist: true,
+          reviewedAt: true,
+        },
+      }),
+    ]);
 
     const mapped = songs
       .map((song) => ({
@@ -43,7 +58,16 @@ export async function GET() {
         return b.createdAt.localeCompare(a.createdAt) || a.title.localeCompare(b.title);
       });
 
-    return ok({ songs: mapped });
+    const rejectedSongs = rejectedRows
+      .map((s) => ({
+        id: s.id,
+        title: s.title,
+        artist: s.artist ?? null,
+        reviewedAt: s.reviewedAt ? s.reviewedAt.toISOString() : null,
+      }))
+      .sort((a, b) => (b.reviewedAt || '').localeCompare(a.reviewedAt || ''));
+
+    return ok({ songs: mapped, rejectedSongs });
   } catch (e) {
     return errorResponse(e);
   }

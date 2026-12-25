@@ -5,7 +5,7 @@ const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const TIMEOUT_MS = 8000;
 
 declare global {
-  // eslint-disable-next-line no-var
+  
   var __turnstileWarned: boolean | undefined;
 }
 
@@ -14,10 +14,6 @@ type SiteverifyResponse = {
   'error-codes'?: string[];
 };
 
-/**
- * 只有同时配置了站点密钥与服务端密钥才启用校验；
- * 未配置时跳过，仅打印一次告警，方便本地开发。
- */
 export function isTurnstileEnabled() {
   return Boolean(
     process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY &&
@@ -25,11 +21,6 @@ export function isTurnstileEnabled() {
   );
 }
 
-/**
- * 用 node:https 直接发请求并强制 IPv4。
- * 某些内网/运营商网络 IPv6 不通，Node 的 fetch 会先连 AAAA 记录导致
- * 连接超时（UND_ERR_CONNECT_TIMEOUT），这里绕开该问题。
- */
 function postForm(url: string, body: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const target = new URL(url);
@@ -87,7 +78,7 @@ export async function verifyTurnstile(
     return { ok: true, skipped: true };
   }
 
-  // 服务端配了密钥但前端没拿到 site key：属于构建期配置缺失，直接失败而不是静默放行
+  
   if (!siteKey) {
     throw new BusinessError(
       '人机验证配置不完整：请在 .env 配置 NEXT_PUBLIC_TURNSTILE_SITE_KEY 后重新构建',

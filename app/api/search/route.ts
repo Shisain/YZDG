@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
-import { ensureUser, getClientIp, hashRateKey } from '@/lib/auth';
+import { getClientIp, hashRateKey } from '@/lib/auth';
+import { requireAuthUser } from '@/lib/accounts';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { searchAll } from '@/lib/adapters';
 import { BusinessError, errorResponse, ok } from '@/lib/api';
@@ -13,10 +14,10 @@ const querySchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await ensureUser();
+    const { user, ip } = await requireAuthUser(req);
 
     const rl = checkRateLimit(
-      hashRateKey(user.id, getClientIp(req)),
+      hashRateKey(user.id, ip || getClientIp(req)),
       30,
       60_000
     );

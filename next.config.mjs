@@ -1,24 +1,78 @@
-// next.config.mjs
+
 import { fileURLToPath } from 'url';
 import path from 'path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig = {
+  async headers() {
+    return [
+      {
+        source: '/',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      {
+        source: '/login',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      {
+        source: '/change-password',
+        headers: [{ key: 'Cache-Control', value: 'no-store' }],
+      },
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'X-DNS-Prefetch-Control', value: 'off' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+          {
+            key: 'Content-Security-Policy',
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; img-src 'self' data: https:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+          },
+        ],
+      },
+    ];
+  },
   experimental: {
     instrumentationHook: true,
-    // Next.js 14 中该字段位于 experimental 下（Next 15 才提升为顶层 serverExternalPackages）。
-    // 不 externalize 时 webpack 会把 node-cron 打进 bundle，导致 path/child_process 解析失败。
-    serverComponentsExternalPackages: ['node-cron'],
+    
+    
+    serverComponentsExternalPackages: [
+      'node-cron',
+      'axios',
+      'crypto-js',
+      'he',
+      'cheerio',
+      'dayjs',
+      'qs',
+      'big-integer',
+      'webdav',
+      '@tencent-ai/workbuddy-cloud-sdk',
+    ],
   },
   webpack: (config, { isServer }) => {
     if (isServer) {
-      // instrumentation.ts 会被单独打包，serverComponentsExternalPackages 对其不生效，
-      // 需要在这里把 node-cron 显式标记为 external，运行时直接 require。
+      
+      
+      const externalLibs = [
+        'node-cron',
+        'axios',
+        'crypto-js',
+        'he',
+        'cheerio',
+        'dayjs',
+        'qs',
+        'big-integer',
+        'webdav',
+        { '@tencent-ai/workbuddy-cloud-sdk': 'commonjs @tencent-ai/workbuddy-cloud-sdk' },
+      ];
       const prev = config.externals;
       config.externals = Array.isArray(prev)
-        ? [...prev, 'node-cron']
-        : [prev, 'node-cron'].filter(Boolean);
+        ? [...prev, ...externalLibs]
+        : [...[prev].filter(Boolean), ...externalLibs];
     } else {
       config.resolve.fallback = {
         ...config.resolve.fallback,

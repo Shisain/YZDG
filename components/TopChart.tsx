@@ -16,22 +16,22 @@ export type ChartItem = {
 };
 
 export default function TopChart({ items }: { items: ChartItem[] }) {
-  // 票数为 0 时饼图会画成一个整圆，看起来像“占比 100%”，这里直接给空状态
+  
   const hasVotes = items.some((item) => item.voteCount > 0);
 
   if (items.length === 0 || !hasVotes) {
     return (
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-xl">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <h2 className="text-lg font-semibold">票数前 15 饼图</h2>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-slate-500">
           {items.length === 0 ? '暂无候选歌曲。' : '还没有投票，先去下面投一票吧。'}
         </p>
       </section>
     );
   }
 
-  // ECharts 用 name 作为数据项的唯一标识：同名数据会被图例联动、标签互相覆盖，
-  // 因此 name 用歌曲 id 保证唯一，展示文案统一在 formatter 里按 name 回查。
+  
+  
   const data = items.map((item) => ({
     name: item.id,
     value: item.voteCount,
@@ -51,11 +51,12 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
     },
     legend: {
       type: 'scroll',
-      orient: 'vertical',
-      right: 0,
-      top: 20,
-      bottom: 20,
-      textStyle: { color: '#cbd5e1', width: 180, overflow: 'truncate' },
+      orient: typeof window !== 'undefined' && window.innerWidth < 640 ? 'horizontal' : 'vertical',
+      right: typeof window !== 'undefined' && window.innerWidth < 640 ? 'auto' : 0,
+      left: typeof window !== 'undefined' && window.innerWidth < 640 ? 'center' : 'auto',
+      top: typeof window !== 'undefined' && window.innerWidth < 640 ? 'auto' : 20,
+      bottom: typeof window !== 'undefined' && window.innerWidth < 640 ? 0 : 20,
+      textStyle: { color: '#334155', width: 180, overflow: 'truncate' },
       formatter: (name: string) => {
         const row = data.find((d) => d.name === name);
         return `${row?.title ?? name}（${row?.value ?? 0}）`;
@@ -69,11 +70,11 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
         center: ['38%', '50%'],
         avoidLabelOverlap: true,
         itemStyle: {
-          borderColor: '#0f172a',
+          borderColor: '#ffffff',
           borderWidth: 2,
         },
         label: {
-          color: '#e2e8f0',
+          color: '#334155',
           formatter: (p: any) => `${p.data?.title ?? p.name}: ${p.value}`,
         },
         data,
@@ -82,7 +83,7 @@ export default function TopChart({ items }: { items: ChartItem[] }) {
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 shadow-xl">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
       <h2 className="mb-2 text-lg font-semibold">票数前 15 饼图</h2>
       <ReactECharts
         option={option}

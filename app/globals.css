@@ -2,27 +2,111 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+    color-scheme: light;
+}
+
+html,
 body {
-    /* 《天气之子》主题全屏海报背景：深色渐变遮罩保证卡片与文字可读 */
-    background-color: #020617;
+    /* 《天气之子》全屏海报背景：深蓝渐变遮罩保证白卡与文字可读 */
+    background-color: #081426;
     background-image:
         linear-gradient(
             180deg,
-            rgba(2, 6, 23, 0.82) 0%,
-            rgba(2, 6, 23, 0.68) 45%,
-            rgba(2, 6, 23, 0.88) 100%
+            rgba(6, 15, 32, 0.8) 0%,
+            rgba(8, 20, 42, 0.58) 42%,
+            rgba(6, 14, 30, 0.84) 100%
         ),
         url('/weathering-with-you.jpg');
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;
     background-attachment: fixed;
+    color: #0f172a;
 }
 
-/* 移动端 fixed 背景兼容性差（iOS Safari 会抖动/裁切异常），退回普通滚动 */
+/* 移动端 fixed 背景兼容性差（iOS Safari 抖动 / 裁切异常），退回普通滚动 */
 @media (max-width: 768px) {
+    html,
     body {
         background-attachment: scroll;
-        background-position: center center;
     }
+}
+
+/* 移动端与微信 / 钉钉内置浏览器适配 */
+* {
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    font-family:
+        'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+        'Noto Sans SC', 'Source Han Sans SC', system-ui, -apple-system,
+        'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* 数字 / 账号等宽场景 */
+.font-mono,
+code,
+kbd {
+    font-variant-numeric: tabular-nums;
+}
+
+::selection {
+    background: rgba(14, 165, 233, 0.28);
+}
+
+input,
+select,
+textarea,
+button {
+    font-size: 16px;
+}
+
+@media (max-width: 640px) {
+    table {
+        display: block;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* 直接落在海报上的页头 / 页脚文字 */
+.yz-hero-title {
+    color: #ffffff;
+    letter-spacing: 0.02em;
+    text-shadow:
+        0 2px 16px rgba(2, 6, 23, 0.7),
+        0 1px 3px rgba(2, 6, 23, 0.75);
+}
+
+.yz-hero-sub {
+    color: rgba(226, 232, 240, 0.92);
+    text-shadow: 0 1px 8px rgba(2, 6, 23, 0.75);
+}
+
+.yz-on-poster-muted {
+    color: rgba(203, 213, 225, 0.88);
+    text-shadow: 0 1px 6px rgba(2, 6, 23, 0.7);
+}
+
+@keyframes yz-marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+}
+
+.yz-marquee-track {
+    display: flex;
+    width: max-content;
+    animation: yz-marquee 28s linear infinite;
+}
+
+.yz-marquee-track:hover {
+    animation-play-state: paused;
 }
