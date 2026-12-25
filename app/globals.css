@@ -3,5 +3,26 @@
 @tailwind utilities;
 
 body {
-    background: radial-gradient(circle at top, rgba(30, 41, 59, 0.95), rgba(2, 6, 23, 1) 60%);
+    /* 《天气之子》主题全屏海报背景：深色渐变遮罩保证卡片与文字可读 */
+    background-color: #020617;
+    background-image:
+        linear-gradient(
+            180deg,
+            rgba(2, 6, 23, 0.82) 0%,
+            rgba(2, 6, 23, 0.68) 45%,
+            rgba(2, 6, 23, 0.88) 100%
+        ),
+        url('/weathering-with-you.jpg');
+    background-size: cover;
+    background-position: center center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+}
+
+/* 移动端 fixed 背景兼容性差（iOS Safari 会抖动/裁切异常），退回普通滚动 */
+@media (max-width: 768px) {
+    body {
+        background-attachment: scroll;
+        background-position: center center;
+    }
 }
