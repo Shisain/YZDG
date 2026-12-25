@@ -73,7 +73,6 @@ BILIBILI_API_BASE="https://api.bilibili.com"
 说明：
 
 - 网易搜索使用公开搜索接口；解析返回网易外链播放地址。
-- 网易外链（`song/media/outer/url`）只对可免费收听的曲目有效，解析时会先发一次带 Range 的探测：能拿到 `audio/*` 才返回外链，否则回退成 `https://music.163.com/song?id=...` 页面链接并提示用 yt-dlp 解析。
 - B站搜索使用公开搜索接口；解析会尝试获取公开视频/音频流，失败时返回页面链接。
 - 第三方公开接口可能变更或限流；如平台要求官方 API 或 Cookie，请只在服务端环境变量中配置并在适配器中接入。
 - 不要绕过登录、付费、DRM 或访问控制。
@@ -185,18 +184,154 @@ npx prisma migrate dev --name init
 
 ## 部署
 
-仓库自带容器化部署文件，适配 Oracle Cloud Always Free（ARM）：
+支持本地直接部署（Windows 下提供 **PowerShell** 与 **Git Bash** 两种方案）以及容器部署（见 [DEPLOY.md](./DEPLOY.md)）。
 
-- `Dockerfile`：单镜像，启动前自动 `prisma migrate deploy`
-- `docker-compose.yml`：`web`（Next.js）+ `caddy`（自动 HTTPS），SQLite 落在宿主机 `./data`
-- `Caddyfile`：按 `.env` 的 `SITE_ADDRESS` 决定是走域名证书还是纯 80 端口
+### 前置条件
+
+- Node.js 20 及以上（推荐 22 LTS）与 npm
+- Git
+- 一个可用的 WorkBuddy 云数据库：账号、会话、点歌与投票数据均通过云端 RPC 读写。首次使用前在云端数据库执行一次 `prisma/cloud_rpc.sql`（新增审核字段与管理员表、开启行级安全策略，并把文件中的密钥哈希占位符替换为 `YZ_CLOUD_RPC_SECRET` 的 SHA-256 十六进制值）
+
+### 配置环境变量
+
+无论用哪种方式，先把 `.env.example` 复制为 `.env` 并填写：
+
+```env
+# 必填：WorkBuddy 云数据库（仅服务端使用，前端不可见）
+WORKBUDDY_CLOUD_ENDPOINT="https://你的云数据库接口地址"
+WORKBUDDY_CLOUD_OAUTH_RELAY="https://你的 OAuth 中转地址"
+WORKBUDDY_CLOUD_PUBLISHABLE_KEY="wbpk_xxx"
+YZ_CLOUD_RPC_SECRET="与服务端 RPC 校验一致的口令"
+
+# 可选
+ADAPTER_MODE="real"                      # mock | real
+ALLOW_SELF_VOTE="true"                   # 是否允许投给自己发起的歌
+ENABLE_CRON="true"                       # 每日 03:00 定时清理
+NEXT_PUBLIC_SHARE_CODE="xxx"             # 访问链接末尾的 sharecode，不设置则不附加
+NEXT_PUBLIC_TURNSTILE_SITE_KEY="0x4AAAAAAA..."
+TURNSTILE_SECRET_KEY="0x4AAAAAAA..."
+COOKIE_SECURE="false"                    # 用 http://内网IP 访问时必须为 false，否则登录 Cookie 不会保存
+```
+
+> - `WORKBUDDY_CLOUD_ENDPOINT`、`WORKBUDDY_CLOUD_PUBLISHABLE_KEY`（必须以 `wbpk_` 开头）等缺少时，`npm run build` 收集页面数据阶段就会报 `WorkBuddyCloudConfigError`，登录与数据接口也会返回“云服务配置缺失”。**这些变量必须在构建前配置好。**
+> - `NEXT_PUBLIC_*` 会在构建时内联进前端，修改后必须重新执行 `npm run build`。
+
+### 方案一：PowerShell（Windows）
+
+一键脚本（仓库自带 `start-windows.bat`，会切换 npm 源到 npmmirror 并依次执行安装、构建、启动）：
+
+```powershell
+.\start-windows.bat
+```
+
+手动部署步骤：
+
+```powershell
+git clone https://github.com/Shisain/YZDG.git
+Set-Location YZDG
+
+Copy-Item .env.example .env
+notepad .env                       # 按上一节填写环境变量
+
+# 可选：国内网络先切 npm 镜像源
+npm config set registry https://registry.npmmirror.com
+
+npm install
+npm run build                      # 生成 Prisma Client、应用数据库迁移并构建 Next.js
+npm run start                      # 默认 http://localhost:3000，管理页 /admin
+```
+
+可以在 PowerShell 中生成随机口令与盐值并写回 `.env`：
+
+```powershell
+$adminToken = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 40 | ForEach-Object { [char]$_ })
+$salt = [guid]::NewGuid().ToString('N')
+(Get-Content .env -Raw).Replace('change-me-admin-token', $adminToken).Replace('change-me-random-salt', $salt) | Set-Content .env -Encoding UTF8
+```
+
+后台常驻运行（关闭窗口后服务继续运行，日志写入 `server.log`）：
+
+```powershell
+Start-Process cmd -ArgumentList '/c', 'npm run start >> server.log 2>&1' -WindowStyle Hidden
+```
+
+自定义端口与局域网访问（防火墙规则需在管理员 PowerShell 中执行）：
+
+```powershell
+$env:PORT = 3001; npm run start
+New-NetFirewallRule -DisplayName "YZDG 3000" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow
+```
+
+更新代码：
+
+```powershell
+git pull
+npm install
+npm run build
+# 结束旧的 node 进程后重新 npm run start
+```
+
+> 如果后续执行 `.ps1` 脚本提示“禁止运行脚本”，先执行一次：`Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`。
+
+### 方案二：Git Bash
 
 ```bash
-cp .env.example .env   # 填 ADMIN_TOKEN / IP_HASH_SALT / Turnstile / SITE_ADDRESS
+git clone https://github.com/Shisain/YZDG.git
+cd YZDG
+
+cp .env.example .env
+openssl rand -hex 20               # 生成后填到 .env 的 ADMIN_TOKEN
+openssl rand -hex 16               # 生成后填到 .env 的 IP_HASH_SALT
+notepad .env                       # 按上一节填写环境变量
+
+# 可选：国内网络先切 npm 镜像源
+npm config set registry https://registry.npmmirror.com
+
+npm install
+npm run build                      # 生成 Prisma Client、应用数据库迁移并构建 Next.js
+npm run start                      # 默认 http://localhost:3000，管理页 /admin
+```
+
+后台常驻运行与自定义端口：
+
+```bash
+PORT=3001 nohup npm run start > server.log 2>&1 &
+tail -f server.log                 # 查看启动日志
+curl -I http://127.0.0.1:3001/login
+```
+
+停止后台服务：
+
+```bash
+kill %1                            # 或 netstat -ano | grep 3000 找到 PID 后执行 taskkill //F //PID <PID>
+```
+
+更新代码：
+
+```bash
+git pull && npm install && npm run build
+# 然后重启 npm run start
+```
+
+### 方案三：Docker / 云服务器（可选）
+
+仓库自带 `Dockerfile`、`docker-compose.yml` 与 `Caddyfile`（适配 Oracle Cloud Always Free ARM 实例）。`.env` 中填写好 WorkBuddy 云数据库等变量后：
+
+```bash
+cp .env.example .env
 docker compose up -d --build
 ```
 
 完整步骤（实例创建、端口放行、域名与 Turnstile 配置、备份、更新）见 [DEPLOY.md](./DEPLOY.md)。
+
+### 常见问题
+
+- **构建报 `WorkBuddyCloudConfigError`**：`.env` 缺少 `WORKBUDDY_CLOUD_ENDPOINT`、`WORKBUDDY_CLOUD_PUBLISHABLE_KEY`（必须以 `wbpk_` 开头）等云数据库变量，补全后重新构建。
+- **页面能打开但登录/数据接口报“云服务配置缺失”**：`.env` 中 `WORKBUDDY_*` 或 `YZ_CLOUD_RPC_SECRET` 未配置完整，补全后重启服务。
+- **修改 `NEXT_PUBLIC_*` 后不生效**：`NEXT_PUBLIC_*` 在构建时内联，需重新执行 `npm run build`。
+- **通过局域网 IP 访问时登录状态丢失**：把 `.env` 的 `COOKIE_SECURE` 设为 `"false"`。
+- **Prisma Client 未生成**：执行 `npm run prisma:generate`（`npm run build` 已自动包含该步骤）。
+- **端口被占用**：PowerShell 用 `$env:PORT = 3001; npm run start`，Git Bash 用 `PORT=3001 npm run start`。
 
 ## 验收清单
 
