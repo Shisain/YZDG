@@ -137,7 +137,7 @@ export default function Home() {
     <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-white [text-shadow:0_2px_10px_rgba(0,0,0,0.55)] sm:text-3xl">
             衍中点歌
           </h1>
           <p className="mt-1 text-sm text-slate-400">
